@@ -2,6 +2,7 @@ using AutoMapper;
 using NSubstitute;
 using PowerLog.Core.Contracts.Common;
 using PowerLog.Core.Contracts.IData;
+using PowerLog.Core.DTOs.Exercise;
 using PowerLog.Core.Exceptions;
 using PowerLog.Core.Models;
 using PowerLog.Core.Services;
@@ -102,37 +103,72 @@ public class ExerciseServiceTests
     public async Task UpdateAsync_ExerciseNotFound_ThrowsNotFound()
     {
         // Arrange
+        var userId = Guid.NewGuid();
+        var exerciseId = Guid.NewGuid();
+        var dto = new UpdateExerciseDto { Name = "Тестовое упражнение" };
+        repository.GetAvailableByIdAsync(exerciseId, userId, Arg.Any<CancellationToken>()).Returns((Exercise?) null);
 
-        //Act
-
-        // Assert
+        // Act & Assert
+        await Assert.ThrowsAsync<NotFoundException>(() => sut.UpdateAsync(exerciseId, dto, userId));
+        repository.DidNotReceive().Update(Arg.Any<Exercise>());
+        await unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        await repository.DidNotReceive().NameExistsAsync(Arg.Any<string>(), Arg.Any<Guid>(),
+            Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task UpdateAsync_SystemExercise_ThrowsForbidden()
     {
         // Arrange
+        var userId = Guid.NewGuid();
+        var exerciseId = Guid.NewGuid();
+        var exercise = new Exercise { ExerciseId = exerciseId, Name = "Тестовое упражнение" };
+        var dto = new UpdateExerciseDto { Name = "Тестовое упражнение" };
+        repository.GetAvailableByIdAsync(exerciseId, userId, Arg.Any<CancellationToken>()).Returns(exercise);
 
         // Act & Assert
-
+        await Assert.ThrowsAsync<ForbiddenException>(() => sut.UpdateAsync(exerciseId, dto, userId));
+        repository.DidNotReceive().Update(Arg.Any<Exercise>());
+        await unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        await repository.DidNotReceive().NameExistsAsync(Arg.Any<string>(), Arg.Any<Guid>(),
+            Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task UpdateAsync_NameAlreadyExists_ThrowsConflict()
     {
         // Arrange
+        var userId = Guid.NewGuid();
+        var exerciseId = Guid.NewGuid();
+        var exercise = new Exercise { Name = "Тестовое упражнение", UserId = userId, ExerciseId = exerciseId};
+        var dto = new UpdateExerciseDto { Name = "Новое имя упражнение" };
+        repository.GetAvailableByIdAsync(exerciseId, userId, Arg.Any<CancellationToken>()).Returns(exercise);
+        repository.NameExistsAsync(dto.Name, userId, exerciseId, Arg.Any<CancellationToken>()).Returns(true);
 
         // Act & Assert
-
+        await Assert.ThrowsAsync<ConflictException>(() => sut.UpdateAsync(exerciseId, dto, userId));
+        repository.DidNotReceive().Update(Arg.Any<Exercise>());
+        await unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        await repository.Received().NameExistsAsync(dto.Name, userId, exerciseId, Arg.Any<CancellationToken>());
     }
 
-    [Fact(Skip = "TODO")]
+    [Fact]
     public async Task UpdateAsync_ValidData_UpdatesAndSaves()
     {
         // Arrange
+        var exerciseId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+        var exercise = new Exercise { Name = "Тестовое упражнение", UserId = userId, ExerciseId = exerciseId};
+        var dto = new UpdateExerciseDto { Name = "  Новое имя упражнения  "};
+        repository.GetAvailableByIdAsync(exerciseId, userId, Arg.Any<CancellationToken>()).Returns(exercise);
+        repository.NameExistsAsync(dto.Name, userId, exerciseId, Arg.Any<CancellationToken>()).Returns(false);
 
         //Act
+        var result = await sut.UpdateAsync(exerciseId, dto, userId);
 
         // Assert
+        repository.Received().Update(exercise);
+        await unitOfWork.Received().SaveChangesAsync(Arg.Any<CancellationToken>());
+        Assert.Equal("Новое имя упражнения", exercise.Name);
     }
 }
