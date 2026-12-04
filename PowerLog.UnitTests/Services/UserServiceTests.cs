@@ -47,7 +47,6 @@ public class UserServiceTests
 
         // Act & Assert
         await Assert.ThrowsAsync<NotFoundException>(() => sut.GetById(id));
-
     }
 
     [Fact]
@@ -55,14 +54,14 @@ public class UserServiceTests
     {
         // Arrange
         var id = Guid.NewGuid();
-        var user = new User { UserId = id, UserName = "Тестовый пользователь", Email = "test@mail.com"};
+        var user = new User { UserId = id, UserName = "тестовый пользователь", Email = "test@mail.com" };
         repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(user);
 
         // Act
         var result = await sut.GetById(id);
 
         // Assert
-        Assert.Equal("Тестовый пользователь", result.UserName);
+        Assert.Equal("тестовый пользователь", result.UserName);
         Assert.Equal("test@mail.com", result.Email);
     }
 
@@ -70,8 +69,8 @@ public class UserServiceTests
     public async Task Login_UserNotFound_ThrowsUnauthorized()
     {
         // Arrange
-        var dto = new LoginDto { Email = "test@mail.com", Password = "testPassword"};
-        repository.GetByEmailAsync(dto.Email, Arg.Any<CancellationToken>()).Returns((User?)null);
+        var dto = new LoginDto { Email = "test@mail.com", Password = "правильный пароль" };
+        repository.GetByEmailAsync("test@mail.com", Arg.Any<CancellationToken>()).Returns((User?)null);
 
         // Act & Assert
         await Assert.ThrowsAsync<UnauthorizedException>(() => sut.Login(dto));
@@ -81,9 +80,13 @@ public class UserServiceTests
     public async Task Login_WrongPassword_ThrowsUnauthorized()
     {
         // Arrange
-        var dto = new LoginDto { Email = "test@mail.com", Password = "Неправильный пароль"};
-        var user = new User { Email = dto.Email, PasswordHash = BCrypt.Net.BCrypt.HashPassword("правильный пароль")};
-        repository.GetByEmailAsync(dto.Email, Arg.Any<CancellationToken>()).Returns(user);
+        var dto = new LoginDto { Email = "test@mail.com", Password = "неправильный пароль" };
+        var user = new User
+        {
+            Email = "test@mail.com",
+            PasswordHash = BCrypt.Net.BCrypt.HashPassword("правильный пароль")
+        };
+        repository.GetByEmailAsync("test@mail.com", Arg.Any<CancellationToken>()).Returns(user);
 
         // Act & Assert
         await Assert.ThrowsAsync<UnauthorizedException>(() => sut.Login(dto));
@@ -93,16 +96,21 @@ public class UserServiceTests
     public async Task Login_EmailNeedsNormalization_ReturnsResponse()
     {
         // Arrange
-        var dto = new LoginDto { Email = " TEST@mail.com  ", Password = "правильный пароль"};
-        var user = new User { UserId = Guid.NewGuid(), UserName = "тестовый пользователь",
-            Email = "test@mail.com", PasswordHash = BCrypt.Net.BCrypt.HashPassword("правильный пароль")};
+        var dto = new LoginDto { Email = " TEST@mail.com  ", Password = "правильный пароль" };
+        var user = new User
+        {
+            UserId = Guid.NewGuid(),
+            UserName = "тестовый пользователь",
+            Email = "test@mail.com",
+            PasswordHash = BCrypt.Net.BCrypt.HashPassword("правильный пароль")
+        };
         repository.GetByEmailAsync("test@mail.com", Arg.Any<CancellationToken>()).Returns(user);
 
         // Act
         var result = await sut.Login(dto);
 
         // Assert
-        Assert.Equal(user.Email, result.Email);
+        Assert.Equal("test@mail.com", result.Email);
         Assert.Equal(user.UserName, result.UserName);
         Assert.Equal(user.UserId, result.UserId);
         Assert.NotEmpty(result.JwtToken);
@@ -113,8 +121,13 @@ public class UserServiceTests
     {
         // Arrange
         var dto = new LoginDto { Email = "test@mail.com", Password = "правильный пароль" };
-        var user = new User { UserId = Guid.NewGuid(), UserName = "тестовый пользователь",
-            Email = "test@mail.com", PasswordHash = BCrypt.Net.BCrypt.HashPassword("правильный пароль")};
+        var user = new User
+        {
+            UserId = Guid.NewGuid(),
+            UserName = "тестовый пользователь",
+            Email = "test@mail.com",
+            PasswordHash = BCrypt.Net.BCrypt.HashPassword("правильный пароль")
+        };
         repository.GetByEmailAsync("test@mail.com", Arg.Any<CancellationToken>()).Returns(user);
 
         // Act
@@ -131,10 +144,9 @@ public class UserServiceTests
     public async Task Register_EmailAlreadyExists_ThrowsConflict()
     {
         // Arrange
-        var dto = new RegisterDto() { Email = "test@mail.com", Password = "правильный пароль" };
-        var user = new User { UserId = Guid.NewGuid(), UserName = "тестовый пользователь",
-            Email = "test@mail.com", PasswordHash = BCrypt.Net.BCrypt.HashPassword("правильный пароль")};
-        repository.GetByEmailAsync("test@mail.com", Arg.Any<CancellationToken>()).Returns(user);
+        var dto = new RegisterDto { Email = "test@mail.com", Password = "правильный пароль" };
+        var existingUser = new User { Email = "test@mail.com" };
+        repository.GetByEmailAsync("test@mail.com", Arg.Any<CancellationToken>()).Returns(existingUser);
 
         // Act & Assert
         await Assert.ThrowsAsync<ConflictException>(() => sut.Register(dto));
@@ -146,10 +158,9 @@ public class UserServiceTests
     public async Task Register_ExistingEmailNotNormalized_ThrowsConflict()
     {
         // Arrange
-        var dto = new RegisterDto() { Email = " TEST@mail.com  ", Password = "правильный пароль" };
-        var user = new User { UserId = Guid.NewGuid(), UserName = "тестовый пользователь",
-            Email = "test@mail.com", PasswordHash = BCrypt.Net.BCrypt.HashPassword("правильный пароль")};
-        repository.GetByEmailAsync("test@mail.com", Arg.Any<CancellationToken>()).Returns(user);
+        var dto = new RegisterDto { Email = " TEST@mail.com  ", Password = "правильный пароль" };
+        var existingUser = new User { Email = "test@mail.com" };
+        repository.GetByEmailAsync("test@mail.com", Arg.Any<CancellationToken>()).Returns(existingUser);
 
         // Act & Assert
         await Assert.ThrowsAsync<ConflictException>(() => sut.Register(dto));
@@ -159,7 +170,12 @@ public class UserServiceTests
     public async Task Register_ValidData_AddsAndSaves()
     {
         // Arrange
-        var dto = new RegisterDto { UserName = "тестовый пользователь", Email = " TEST@mail.com  ", Password = "правильный пароль" };
+        var dto = new RegisterDto
+        {
+            UserName = "тестовый пользователь",
+            Email = " TEST@mail.com  ",
+            Password = "правильный пароль"
+        };
         repository.GetByEmailAsync("test@mail.com", Arg.Any<CancellationToken>()).Returns((User?)null);
 
         // Act
@@ -168,7 +184,9 @@ public class UserServiceTests
         // Assert
         Assert.Equal("test@mail.com", result.Email);
         Assert.Equal(dto.UserName, result.UserName);
-        repository.Received().Add(Arg.Is<User>(u => u.Email == "test@mail.com" && BCrypt.Net.BCrypt.Verify("правильный пароль", u.PasswordHash)));
+        repository.Received().Add(Arg.Is<User>(u =>
+            u.Email == "test@mail.com" &&
+            BCrypt.Net.BCrypt.Verify("правильный пароль", u.PasswordHash)));
         await unitOfWork.Received().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }
