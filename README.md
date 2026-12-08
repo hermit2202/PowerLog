@@ -1,5 +1,7 @@
 # PowerLog
 
+[![CI](https://github.com/hermit2202/PowerLog/actions/workflows/ci.yml/badge.svg)](https://github.com/hermit2202/PowerLog/actions/workflows/ci.yml)
+
 REST API для дневника тренировок по пауэрлифтингу: тренировки, упражнения, подходы и личные рекорды.
 Учебно-портфолио проект, разрабатываемый самостоятельно на **C# / ASP.NET Core**.
 
@@ -10,20 +12,23 @@ REST API для дневника тренировок по пауэрлифти�
 | Тема | Как реализовано |
 |---|---|
 | Многослойная архитектура | `Api` → `Core` ← `Infrastructure`, зависимости направлены внутрь, бизнес-логика не знает про EF Core |
-| Работа с БД | EF Core 10 (Code First), PostgreSQL в Docker Compose, миграции, имена таблиц и колонок в snake_case, аудит-поля (`CreatedAt/By`, `UpdatedAt/By`) заполняются автоматически в `SaveChangesAsync` |
+| Работа с БД | EF Core 10 (Code First), PostgreSQL, миграции (применяются автоматически при старте API), имена таблиц и колонок в snake_case, аудит-поля (`CreatedAt/By`, `UpdatedAt/By`) заполняются автоматически в `SaveChangesAsync` |
 | Изоляция данных пользователей | Каждый пользователь видит системные упражнения и только свои; чужие данные недоступны (404), системные упражнения защищены от изменения (403) |
 | Сохранение истории | Гибридное удаление упражнений: неиспользованное удаляется физически, использованное в тренировках или рекордах — мягко (`IsDeleted`), история не теряется; связи с упражнениями защищены `Restrict` |
 | Обработка ошибок | Собственные исключения в бизнес-слое, глобальный `IExceptionHandler` переводит их в HTTP-коды; все ошибки возвращаются в едином формате `ProblemDetails` (`application/problem+json`), детали неожиданных ошибок только в логах |
-| Безопасность | JWT Bearer, пароли хешируются BCrypt; секретный ключ хранится вне репозитория (user-secrets / переменные окружения); email нормализуется и защищён уникальным индексом; тестовые данные создаются только в Development |
+| Безопасность | JWT Bearer, пароли хешируются BCrypt; email нормализуется и защищён уникальным индексом; тестовые данные создаются только в Development; при локальной разработке секретный ключ хранится вне репозитория (user-secrets / переменные окружения) |
 | Паттерны доступа к данным | Repository + Unit of Work; чтение (`IReader`, `AsNoTracking`) отделено от записи (`IWriter`) |
-| Тестируемость | Зависимости от времени и текущего пользователя вынесены в `IDateTimeProvider` и `IIdentityProvider`; все даты хранятся в UTC |
+| Тестируемость | Зависимости от времени и текущего пользователя вынесены в `IDateTimeProvider` и `IIdentityProvider`; все даты хранятся в UTC; бизнес-логика покрыта юнит-тестами (xUnit + NSubstitute) |
+| Контейнеризация и CI | Многоэтапный `Dockerfile` для API, весь стек поднимается одной командой через Docker Compose; GitHub Actions собирает проект и запускает тесты на каждый push в `master` и каждый pull request |
 | Контракты API | DTO отделены от доменных моделей, маппинг через AutoMapper, валидация через Data Annotations, документация в Swagger |
 
 ## Стек
 
 - .NET 10, ASP.NET Core Web API (контроллеры)
 - Entity Framework Core 10 + PostgreSQL 17 (Npgsql, EFCore.NamingConventions)
-- Docker Compose для локальной базы данных
+- Docker (многоэтапный образ API) и Docker Compose
+- GitHub Actions (сборка и тесты)
+- xUnit, NSubstitute
 - JWT Bearer (`Microsoft.AspNetCore.Authentication.JwtBearer`), BCrypt.Net-Next
 - AutoMapper, Swashbuckle (Swagger UI)
 
@@ -33,6 +38,7 @@ REST API для дневника тренировок по пауэрлифти�
 PowerLog.Api             Контроллеры, Program.cs (DI, JWT, CORS, Swagger), обработчик ошибок, провайдеры времени и пользователя
 PowerLog.Core            Модели, DTO, интерфейсы репозиториев и сервисов, сервисы с бизнес-логикой, исключения, профиль маппинга
 PowerLog.Infrastructure  DbContext, репозитории, Reader/Writer/UnitOfWork, миграции EF Core
+PowerLog.UnitTests       Юнит-тесты сервисов и расширений
 ```
 
 Поток запроса: `Controller → Service → Repository → DbContext`.
@@ -55,30 +61,47 @@ erDiagram
 
 ## Быстрый старт
 
-**Требования:** .NET 10 SDK, Docker.
-
 ```bash
 git clone https://github.com/hermit2202/PowerLog.git
 cd PowerLog
+```
 
-# 1. поднять PostgreSQL в контейнере
-docker compose up -d
+### Вариант 1. Всё в Docker (проще всего)
+
+**Требования:** Docker.
+
+```bash
+docker compose up --build
+```
+
+Команда собирает образ API, поднимает PostgreSQL и API; миграции применяются автоматически при старте.
+
+- Swagger UI: http://localhost:8080/swagger
+- Тестовый пользователь (создаётся при запуске в режиме Development): `test@example.com` / `password123`
+- Остановить: `Ctrl+C`; сбросить данные базы: `docker compose down -v`
+
+> В `docker-compose.yml` указан **демонстрационный** секретный ключ JWT, он предназначен только для локального запуска.
+> В реальном окружении его нужно заменить своим (переменная `JwtSettings__SecretKey`), а режим `Development` отключить.
+
+### Вариант 2. Локальная разработка (API через `dotnet run`, база в Docker)
+
+**Требования:** .NET 10 SDK, Docker.
+
+```bash
+# 1. поднять только PostgreSQL в контейнере
+docker compose up -d db
 
 # 2. задать секретный ключ для подписи JWT (один раз на компьютере, не короче 32 символов)
 dotnet user-secrets set "JwtSettings:SecretKey" "<случайная строка не короче 32 символов>" --project PowerLog.Api
 
-# 3. восстановить dotnet-ef (версия закреплена в dotnet-tools.json) и применить миграции
-dotnet tool restore
-dotnet ef database update --project PowerLog.Infrastructure --startup-project PowerLog.Api
-
-# 4. запустить API
+# 3. запустить API (миграции применятся автоматически)
 dotnet run --project PowerLog.Api
 ```
 
 Swagger UI (в режиме Development): http://localhost:5152/swagger
 
 Строка подключения для локальной разработки лежит в `appsettings.Development.json` и совпадает с настройками из `docker-compose.yml`.
-Секретный ключ JWT в репозитории не хранится: без шага 2 приложение не запустится и сообщит, что ключ не настроен.
+Секретный ключ JWT в этом варианте в репозитории не хранится: без шага 2 приложение не запустится и сообщит, что ключ не настроен.
 При первом запуске в режиме Development создаётся тестовый пользователь `test@example.com` / `password123`.
 
 Для другого окружения строку подключения и JWT-ключ можно передать через переменные окружения:
@@ -90,24 +113,37 @@ export JwtSettings__SecretKey="<случайная строка не короч�
 
 ### Пример использования
 
+Адрес зависит от способа запуска: `http://localhost:8080` в Docker, `http://localhost:5152` при `dotnet run`.
+
 ```bash
+BASE_URL=http://localhost:8080
+
 # регистрация
-curl -X POST http://localhost:5152/api/users/register \
+curl -X POST $BASE_URL/api/users/register \
   -H "Content-Type: application/json" \
   -d '{"userName":"athlete","email":"athlete@example.com","password":"strongpass1"}'
 
 # вход (в ответе поле jwtToken)
-curl -X POST http://localhost:5152/api/users/login \
+curl -X POST $BASE_URL/api/users/login \
   -H "Content-Type: application/json" \
   -d '{"email":"athlete@example.com","password":"strongpass1"}'
 
 # создание своего упражнения (type: 0 Squat, 1 BenchPress, 2 DeadLift, 3 Accessory)
-curl -X POST http://localhost:5152/api/exercises \
+curl -X POST $BASE_URL/api/exercises \
   -H "Authorization: Bearer <jwtToken>" -H "Content-Type: application/json" \
   -d '{"name":"Жим гантелей","type":3}'
 ```
 
-Полный сценарий проверки API (изоляция пользователей, коды 401/403/404/409, мягкое удаление, нормализация email) — в файле `PowerLog.Api/PowerLog.Api.http`, запускается из Rider или VS Code на чистой базе (`docker compose down -v`, затем шаги 1, 3 и 4).
+Полный сценарий проверки API (изоляция пользователей, коды 401/403/404/409, мягкое удаление, нормализация email) — в файле `PowerLog.Api/PowerLog.Api.http`, запускается из Rider или VS Code на чистой базе (`docker compose down -v`, затем вариант 2).
+
+## Тесты
+
+```bash
+dotnet test
+```
+
+В проекте `PowerLog.UnitTests` — 50 юнит-тестов: сервисы пользователей, упражнений, тренировок и личных рекордов, генерация JWT, расширения для работы с датами. Зависимости подменяются через NSubstitute, а маппинг и хеширование паролей проверяются на реальных реализациях.
+Тесты запускаются в GitHub Actions на каждый push в `master` и на каждый pull request; ветка `master` защищена: слить изменения можно только при зелёной сборке.
 
 ## API
 
@@ -128,21 +164,25 @@ curl -X POST http://localhost:5152/api/exercises \
 - CRUD для упражнений, тренировок и личных рекордов
 - Системные и пользовательские упражнения, проверка владельца на всех эндпоинтах
 - Гибридное (мягкое) удаление упражнений с сохранением истории
-- PostgreSQL в Docker Compose, миграции БД, автоматический аудит изменений
+- PostgreSQL, миграции БД (применяются при старте), автоматический аудит изменений
 - Единая обработка ошибок (`ProblemDetails`) и валидация
-- Секреты вне репозитория, уникальный нормализованный email, seed только в Development
+- Уникальный нормализованный email, seed только в Development
+- 50 юнит-тестов (xUnit + NSubstitute)
+- Docker-образ API и запуск всего стека через Docker Compose
+- CI на GitHub Actions: сборка и тесты на каждый push и pull request
 
 **В работе**
 - API для упражнений внутри тренировки и подходов (сущности и репозитории готовы, сервисов и эндпоинтов пока нет)
+- Усиление безопасности: ограничение CORS, защита входа от перебора паролей, более строгие требования к паролю
 
 **Пока не реализовано**
-- Тесты, Docker-образ API, CI
+- Интеграционные тесты
 - Расчёт статистики (тоннаж, прогресс)
 
 ## Планы
 
 1. Подходы и упражнения в тренировке, статистика: тоннаж за тренировку и за неделю, оценка 1ПМ
-2. Тесты (xUnit, интеграционные на `WebApplicationFactory`), Docker-образ API, GitHub Actions
+2. Интеграционные тесты (`WebApplicationFactory` + PostgreSQL в контейнере)
 3. Роли «спортсмен / тренер»: спортсмен даёт тренеру временный ключ доступа, тренер видит тренировки и отправляет план
 4. Дневник питания
 5. Клиент: Telegram-бот / Mini App
