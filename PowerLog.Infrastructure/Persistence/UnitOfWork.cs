@@ -1,4 +1,7 @@
-﻿using PowerLog.Core.Contracts.IData; // Путь к твоему IUnitOfWork
+﻿using Microsoft.EntityFrameworkCore;
+using Npgsql;
+using PowerLog.Core.Contracts.IData;
+using PowerLog.Core.Exceptions; // Путь к твоему IUnitOfWork
 
 namespace PowerLog.Infrastructure.Persistence;
 
@@ -16,6 +19,13 @@ public class UnitOfWork : IUnitOfWork
 
     public async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
-        return await context.SaveChangesAsync(cancellationToken);
+        try
+        {
+            return await context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation})
+        {
+            throw new ConflictException("Запись с такими данными уже существует.");
+        }
     }
 }
