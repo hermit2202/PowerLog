@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using PowerLog.Core.Contracts.IData;
 using PowerLog.Core.Models;
+using PowerLog.Infrastructure.Persistence;
 
 namespace PowerLog.Infrastructure.Repository;
 

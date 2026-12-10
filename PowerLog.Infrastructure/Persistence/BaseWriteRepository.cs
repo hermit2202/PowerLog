@@ -1,7 +1,7 @@
 ﻿using PowerLog.Core.Contracts.IData;
 using PowerLog.Core.Models;
 
-namespace PowerLog.Infrastructure;
+namespace PowerLog.Infrastructure.Persistence;
 
 /// <summary>
 /// Базовый класс репозитория записи данных.
