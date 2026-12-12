@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using PowerLog.Api.Extensions;
 using PowerLog.Core.Contracts.IServices;
 using PowerLog.Core.DTOs.User;
@@ -35,6 +36,7 @@ namespace PowerLog.Api.Controllers
             return CreatedAtAction(nameof(GetMe), null, userDto);
         }
 
+        [EnableRateLimiting("login")]
         [HttpPost("login")]
         public async Task<ActionResult<LoginResponseDto>> Login(LoginDto dto, CancellationToken cancellationToken)
         {
