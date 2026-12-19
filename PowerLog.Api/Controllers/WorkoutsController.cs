@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PowerLog.Api.Extensions;
 using PowerLog.Core.Contracts.IServices;
+using PowerLog.Core.DTOs.Common;
 using PowerLog.Core.DTOs.Workout;
 
 namespace PowerLog.Api.Controllers
@@ -19,10 +20,11 @@ namespace PowerLog.Api.Controllers
         }
 
         [HttpGet]
-        public async Task<ActionResult<IEnumerable<WorkoutDto>>> GetAll(CancellationToken cancellationToken)
+        public async Task<ActionResult<PagedResultDto<WorkoutDto>>> GetAll(
+            [FromQuery] PaginationParamsDto pagination, CancellationToken cancellationToken)
         {
             var userId = User.GetUserId();
-            var workouts = await workoutService.GetAllAsync(userId, cancellationToken);
+            var workouts = await workoutService.GetAllAsync(userId, pagination, cancellationToken);
             return Ok(workouts);
         }
 

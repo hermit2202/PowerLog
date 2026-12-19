@@ -2,6 +2,7 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using PowerLog.Core.Contracts.IData;
+using PowerLog.Core.DTOs.Common;
 using PowerLog.Core.DTOs.Workout;
 using PowerLog.Core.Exceptions;
 using PowerLog.Core.Models;
@@ -28,7 +29,7 @@ public class WorkoutServiceTests
     }
 
     [Fact]
-    public async Task GetAllAsync_ReturnsMappedWorkouts()
+    public async Task GetAllAsync_ReturnsMappedWorkoutsWithPagingInfo()
     {
         // Arrange
         var userId = Guid.NewGuid();
@@ -39,17 +40,80 @@ public class WorkoutServiceTests
             new Workout { Planned = planned1 },
             new Workout { Planned = planned2 }
         };
+        var pagination = new PaginationParamsDto { Page = 1, PageSize = 6 };
 
-        repository.GetByUserIdAsync(userId, Arg.Any<CancellationToken>()).Returns(workouts);
+        repository.GetPagedByUserIdAsync(userId, 1, 6, Arg.Any<CancellationToken>())
+            .Returns((workouts, 2));
 
         // Act
-        var result = await sut.GetAllAsync(userId);
+        var result = await sut.GetAllAsync(userId, pagination);
 
         // Assert
-        var list = result.ToList();
-        Assert.Equal(2, list.Count);
-        Assert.Equal(planned1, list[0].Planned);
-        Assert.Equal(planned2, list[1].Planned);
+        Assert.Equal(2, result.Items.Count);
+        Assert.Equal(planned1, result.Items[0].Planned);
+        Assert.Equal(planned2, result.Items[1].Planned);
+        Assert.Equal(1, result.Page);
+        Assert.Equal(6, result.PageSize);
+        Assert.Equal(2, result.TotalCount);
+    }
+
+    [Fact]
+    public async Task GetAllAsync_SecondPage_PassesPagingToRepository()
+    {
+        // Arrange
+        var userId = Guid.NewGuid();
+        var planned1 = new DateTime(2026, 1, 1, 10, 0, 0);
+        var planned2 = new DateTime(2026, 1, 2, 10, 0, 0);
+        var workouts = new List<Workout>
+        {
+            new Workout { Planned = planned1 },
+            new Workout { Planned = planned2 }
+        };
+        var pagination = new PaginationParamsDto { Page = 2, PageSize = 3 };
+
+        repository.GetPagedByUserIdAsync(userId, 2, 3, Arg.Any<CancellationToken>())
+            .Returns((workouts, 5));
+
+        // Act
+        var result = await sut.GetAllAsync(userId, pagination);
+
+        // Assert
+        Assert.Equal(2, result.Items.Count);
+        Assert.Equal(planned1, result.Items[0].Planned);
+        Assert.Equal(planned2, result.Items[1].Planned);
+        Assert.Equal(2, result.Page);
+        Assert.Equal(3, result.PageSize);
+        Assert.Equal(5, result.TotalCount);
+    }
+
+    [Fact]
+    public async Task GetAllAsync_SevenItemsPageSizeSix_ReturnsTwoTotalPages()
+    {
+        // Arrange
+        var userId = Guid.NewGuid();
+        var planned1 = new DateTime(2026, 1, 1, 10, 0, 0);
+        var planned2 = new DateTime(2026, 1, 2, 10, 0, 0);
+        var workouts = new List<Workout>
+        {
+            new Workout { Planned = planned1 },
+            new Workout { Planned = planned2 }
+        };
+        var pagination = new PaginationParamsDto { Page = 1, PageSize = 6 };
+
+        repository.GetPagedByUserIdAsync(userId, 1, 6, Arg.Any<CancellationToken>())
+            .Returns((workouts, 7));
+
+        // Act
+        var result = await sut.GetAllAsync(userId, pagination);
+
+        // Assert
+        Assert.Equal(2, result.Items.Count);
+        Assert.Equal(2, result.TotalPages);
+        Assert.Equal(planned1, result.Items[0].Planned);
+        Assert.Equal(planned2, result.Items[1].Planned);
+        Assert.Equal(1, result.Page);
+        Assert.Equal(6, result.PageSize);
+        Assert.Equal(7, result.TotalCount);
     }
 
     [Fact]
