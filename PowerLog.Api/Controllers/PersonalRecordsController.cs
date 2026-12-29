@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PowerLog.Api.Extensions;
 using PowerLog.Core.Contracts.IServices;
+using PowerLog.Core.DTOs.Common;
 using PowerLog.Core.DTOs.PersonalRecord;
 
 namespace PowerLog.Api.Controllers
@@ -19,11 +20,13 @@ namespace PowerLog.Api.Controllers
         }
 
         [HttpGet]
-        public async Task<ActionResult<IEnumerable<PersonalRecordDto>>> GetAll(Guid exerciseId, CancellationToken cancellationToken)
+        public async Task<ActionResult<PagedResultDto<PersonalRecordDto>>> GetAll([FromQuery] Guid? exerciseId,
+            [FromQuery] PaginationParamsDto pagination, CancellationToken cancellationToken)
         {
             var userId = User.GetUserId();
 
-            var personalRecords = await personalRecordService.GetAllPersonalRecordsAsync(userId, exerciseId, cancellationToken);
+            var personalRecords = await personalRecordService.GetAllPersonalRecordsAsync(userId,
+                exerciseId, pagination, cancellationToken);
             return Ok(personalRecords);
         }
 

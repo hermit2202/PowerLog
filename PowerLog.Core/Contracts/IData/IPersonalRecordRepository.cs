@@ -4,8 +4,7 @@ namespace PowerLog.Core.Contracts.IData;
 
 public interface IPersonalRecordRepository : IBaseWriteRepository<PersonalRecord>
 {
-    Task<IEnumerable<PersonalRecord>> GetByUserIdAsync(Guid userId, CancellationToken cancellationToken);
-    Task<PersonalRecord?> GetRecordAsync(Guid userId, Guid exerciseId, CancellationToken cancellationToken);
+    Task<(IReadOnlyList<PersonalRecord> Items, int TotalCount)> GetPagedAsync(
+        Guid userId, Guid? exerciseId, int page, int pageSize, CancellationToken cancellationToken);
     Task<PersonalRecord?> GetByIdAsync(Guid id, Guid userId, CancellationToken cancellationToken);
-    Task<IEnumerable<PersonalRecord>> GetByUserIdAndExerciseIdAsync(Guid userId, Guid exerciseId, CancellationToken cancellationToken);
 }

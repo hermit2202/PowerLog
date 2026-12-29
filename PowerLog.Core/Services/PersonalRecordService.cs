@@ -2,6 +2,7 @@
 using PowerLog.Core.Contracts.Common;
 using PowerLog.Core.Contracts.IData;
 using PowerLog.Core.Contracts.IServices;
+using PowerLog.Core.DTOs.Common;
 using PowerLog.Core.DTOs.PersonalRecord;
 using PowerLog.Core.Exceptions;
 using PowerLog.Core.Models;
@@ -30,15 +31,21 @@ namespace PowerLog.Core.Services
             this.dateTimeProvider = dateTimeProvider;
         }
 
-        public async Task<IEnumerable<PersonalRecordDto>> GetAllPersonalRecordsAsync(
+        public async Task<PagedResultDto<PersonalRecordDto>> GetAllPersonalRecordsAsync(
             Guid userId,
-            Guid exerciseId,
+            Guid? exerciseId,
+            PaginationParamsDto paginationParamsDto,
             CancellationToken cancellationToken = default)
         {
-            var personalRecords = await personalRecordRepository.GetByUserIdAndExerciseIdAsync(
-                userId, exerciseId, cancellationToken);
-
-            return mapper.Map<IEnumerable<PersonalRecordDto>>(personalRecords);
+            var (items, totalCount) = await personalRecordRepository.GetPagedAsync(userId, exerciseId, paginationParamsDto.Page,
+                paginationParamsDto.PageSize, cancellationToken);
+            return new PagedResultDto<PersonalRecordDto>
+            {
+                Items = mapper.Map<List<PersonalRecordDto>>(items),
+                Page = paginationParamsDto.Page,
+                PageSize = paginationParamsDto.PageSize,
+                TotalCount = totalCount
+            };
         }
 
         public async Task<PersonalRecordDto> GetPersonalRecordByIdAsync(

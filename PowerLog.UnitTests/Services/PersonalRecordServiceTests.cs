@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using PowerLog.Core.Contracts.Common;
 using PowerLog.Core.Contracts.IData;
+using PowerLog.Core.DTOs.Common;
 using PowerLog.Core.DTOs.PersonalRecord;
 using PowerLog.Core.Exceptions;
 using PowerLog.Core.Models;
@@ -37,25 +38,57 @@ public class PersonalRecordServiceTests
         // Arrange
         var userId = Guid.NewGuid();
         var exerciseId = Guid.NewGuid();
+        var pagination = new PaginationParamsDto { Page = 1, PageSize = 6 };
         var personalRecords = new List<PersonalRecord>
         {
             new PersonalRecord { ExerciseId = exerciseId, Weight = 150, Reps = 20 },
             new PersonalRecord { ExerciseId = exerciseId, Weight = 200, Reps = 10 }
         };
 
-        personalRecordRepository.GetByUserIdAndExerciseIdAsync(userId, exerciseId, Arg.Any<CancellationToken>())
-            .Returns(personalRecords);
+        personalRecordRepository.GetPagedAsync(userId, exerciseId, 1, 6, Arg.Any<CancellationToken>())
+            .Returns((personalRecords, 2));
 
         // Act
-        var result = await sut.GetAllPersonalRecordsAsync(userId, exerciseId);
+        var result = await sut.GetAllPersonalRecordsAsync(userId, exerciseId, pagination);
 
         // Assert
-        var list = result.ToList();
-        Assert.Equal(2, list.Count);
-        Assert.Equal(150, list[0].Weight);
-        Assert.Equal(200, list[1].Weight);
-        Assert.Equal(20, list[0].Reps);
-        Assert.Equal(10, list[1].Reps);
+        Assert.Equal(2, result.Items.Count);
+        Assert.Equal(150, result.Items[0].Weight);
+        Assert.Equal(200, result.Items[1].Weight);
+        Assert.Equal(20, result.Items[0].Reps);
+        Assert.Equal(10, result.Items[1].Reps);
+        Assert.Equal(1, result.Page);
+        Assert.Equal(6, result.PageSize);
+        Assert.Equal(2, result.TotalCount);
+    }
+
+    [Fact]
+    public async Task GetAllPersonalRecordsAsync_WithoutExerciseId_PassesNullToRepository()
+    {
+        // Arrange
+        var userId = Guid.NewGuid();
+        var pagination = new PaginationParamsDto { Page = 2, PageSize = 3 };
+        var personalRecords = new List<PersonalRecord>
+        {
+            new PersonalRecord { ExerciseId = Guid.NewGuid(), Weight = 150, Reps = 20 },
+            new PersonalRecord { ExerciseId = Guid.NewGuid(), Weight = 200, Reps = 10 }
+        };
+
+        personalRecordRepository.GetPagedAsync(userId, null, 2, 3, Arg.Any<CancellationToken>())
+            .Returns((personalRecords, 5));
+
+        // Act
+        var result = await sut.GetAllPersonalRecordsAsync(userId, null, pagination);
+
+        // Assert
+        Assert.Equal(2, result.Items.Count);
+        Assert.Equal(150, result.Items[0].Weight);
+        Assert.Equal(200, result.Items[1].Weight);
+        Assert.Equal(20, result.Items[0].Reps);
+        Assert.Equal(10, result.Items[1].Reps);
+        Assert.Equal(2, result.Page);
+        Assert.Equal(3, result.PageSize);
+        Assert.Equal(5, result.TotalCount);
     }
 
     [Fact]
