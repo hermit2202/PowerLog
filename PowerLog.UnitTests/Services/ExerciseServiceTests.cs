@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using PowerLog.Core.Contracts.Common;
 using PowerLog.Core.Contracts.IData;
+using PowerLog.Core.DTOs.Common;
 using PowerLog.Core.DTOs.Exercise;
 using PowerLog.Core.Exceptions;
 using PowerLog.Core.Models;
@@ -247,21 +248,48 @@ public class ExerciseServiceTests
     {
         // Arrange
         var userId = Guid.NewGuid();
+        var pagination = new PaginationParamsDto {  Page = 1, PageSize = 6 };
         var exercises = new List<Exercise>
         {
             new Exercise { Name = "Тестовое упражнение 1" },
             new Exercise { Name = "Тестовое упражнение 2" }
         };
 
-        repository.GetAvailableAsync(userId, Arg.Any<CancellationToken>()).Returns(exercises);
+        repository.GetPagedAvailableAsync(userId, 1, 6, Arg.Any<CancellationToken>()).Returns((exercises, 2));
 
         // Act
-        var result = await sut.GetAllAsync(userId);
+        var result = await sut.GetAllAsync(userId, pagination);
 
         // Assert
-        var list = result.ToList();
-        Assert.Equal(2, list.Count());
-        Assert.Equal("Тестовое упражнение 1", list[0].Name);
-        Assert.Equal("Тестовое упражнение 2", list[1].Name);
+        Assert.Equal(2, result.Items.Count);
+        Assert.Equal("Тестовое упражнение 1", result.Items[0].Name);
+        Assert.Equal("Тестовое упражнение 2", result.Items[1].Name);
+        Assert.Equal(1, result.Page);
+        Assert.Equal(6, result.PageSize);
+        Assert.Equal(2, result.TotalCount);
+    }
+
+    [Fact]
+    public async Task GetAllAsync_SecondPage_PassesPagingToRepository()
+    {
+        // Arrange
+        var userId = Guid.NewGuid();
+        var pagination = new PaginationParamsDto {  Page = 2, PageSize = 3 };
+        var exercises = new List<Exercise>
+        {
+            new Exercise { Name = "Тестовое упражнение 1" },
+            new Exercise { Name = "Тестовое упражнение 2" }
+        };
+
+        repository.GetPagedAvailableAsync(userId, 2, 3, Arg.Any<CancellationToken>()).Returns((exercises, 5));
+
+        // Act
+        var result = await sut.GetAllAsync(userId, pagination);
+
+        // Assert
+        Assert.Equal(2, result.Items.Count);
+        Assert.Equal(2, result.Page);
+        Assert.Equal(3, result.PageSize);
+        Assert.Equal(5, result.TotalCount);
     }
 }

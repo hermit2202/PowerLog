@@ -20,11 +20,20 @@ public class ExerciseRepository : BaseWriteRepository<Exercise>, IExerciseReposi
         this.reader = reader;
     }
 
-    public async Task<IEnumerable<Exercise>> GetAvailableAsync(Guid userId, CancellationToken cancellationToken)
+    public async Task<(IReadOnlyList<Exercise> Items, int TotalCount)> GetPagedAvailableAsync(Guid userId, int page, int pageSize, CancellationToken cancellationToken)
     {
-        return await Available(userId)
+        var query = Available(userId);
+
+        var totalCount = await query.CountAsync(cancellationToken);
+
+        var items = await query
             .OrderBy(e => e.Name)
+            .ThenBy(e => e.ExerciseId)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
             .ToListAsync(cancellationToken);
+
+        return (items, totalCount);
     }
 
     public async Task<Exercise?> GetAvailableByIdAsync(Guid id, Guid userId, CancellationToken cancellationToken)
