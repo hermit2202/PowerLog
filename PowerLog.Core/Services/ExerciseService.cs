@@ -2,6 +2,7 @@ using AutoMapper;
 using PowerLog.Core.Contracts.Common;
 using PowerLog.Core.Contracts.IData;
 using PowerLog.Core.Contracts.IServices;
+using PowerLog.Core.DTOs.Common;
 using PowerLog.Core.DTOs.Exercise;
 using PowerLog.Core.Exceptions;
 using PowerLog.Core.Models;
@@ -27,10 +28,17 @@ namespace PowerLog.Core.Services
             this.dateTimeProvider = dateTimeProvider;
         }
 
-        public async Task<IEnumerable<ExerciseDto>> GetAllAsync(Guid userId, CancellationToken cancellationToken = default)
+        public async Task<PagedResultDto<ExerciseDto>> GetAllAsync(Guid userId, PaginationParamsDto paginationParamsDto, CancellationToken cancellationToken = default)
         {
-            var exercises = await exerciseRepository.GetAvailableAsync(userId, cancellationToken);
-            return mapper.Map<IEnumerable<ExerciseDto>>(exercises);
+            var (items, totalCount) = await exerciseRepository.GetPagedAvailableAsync(userId, paginationParamsDto.Page,
+                paginationParamsDto.PageSize, cancellationToken);
+            return new PagedResultDto<ExerciseDto>
+            {
+                Items = mapper.Map<List<ExerciseDto>>(items),
+                Page = paginationParamsDto.Page,
+                PageSize = paginationParamsDto.PageSize,
+                TotalCount = totalCount
+            };
         }
 
         public async Task<ExerciseDto> GetByIdAsync(Guid id, Guid userId, CancellationToken cancellationToken = default)

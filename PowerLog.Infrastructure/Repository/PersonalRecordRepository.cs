@@ -14,30 +14,32 @@ public class PersonalRecordRepository : BaseWriteRepository<PersonalRecord>, IPe
         this.reader = reader;
     }
 
-    public async Task<IEnumerable<PersonalRecord>> GetByUserIdAsync(Guid userId, CancellationToken cancellationToken)
+    public async Task<(IReadOnlyList<PersonalRecord> Items, int TotalCount)> GetPagedAsync(Guid userId,
+        Guid? exerciseId, int page, int pageSize, CancellationToken cancellationToken)
     {
-        return await reader.Read<PersonalRecord>()
-            .Where(pr => pr.UserId == userId)
-            .ToListAsync(cancellationToken);
-    }
+        var query = reader.Read<PersonalRecord>()
+            .Where(pr => pr.UserId == userId);
 
-    public async Task<PersonalRecord?> GetRecordAsync(Guid userId, Guid exerciseId, CancellationToken cancellationToken)
-    {
-        return await reader.Read<PersonalRecord>()
-            .FirstOrDefaultAsync(pr => pr.UserId == userId && pr.ExerciseId == exerciseId, cancellationToken);
+        if (exerciseId.HasValue)
+        {
+            query = query.Where(pr => pr.ExerciseId == exerciseId);
+        }
+
+        var totalCount = await query.CountAsync(cancellationToken);
+
+        var items = await query
+            .OrderByDescending(pr => pr.RecordDate)
+            .ThenByDescending(pr => pr.PersonalRecordId)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(cancellationToken);
+
+        return (items, totalCount);
     }
 
     public async Task<PersonalRecord?> GetByIdAsync(Guid id, Guid userId, CancellationToken cancellationToken)
     {
         return await reader.Read<PersonalRecord>()
             .FirstOrDefaultAsync(pr => pr.PersonalRecordId == id && pr.UserId == userId, cancellationToken);
-    }
-
-    public async Task<IEnumerable<PersonalRecord>> GetByUserIdAndExerciseIdAsync(
-        Guid userId, Guid exerciseId, CancellationToken cancellationToken)
-    {
-        return await reader.Read<PersonalRecord>()
-            .Where(pr => pr.UserId == userId && pr.ExerciseId == exerciseId)
-            .ToListAsync(cancellationToken);
     }
 }

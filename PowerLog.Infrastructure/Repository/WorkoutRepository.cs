@@ -22,11 +22,20 @@ public class WorkoutRepository : BaseWriteRepository<Workout>, IWorkoutRepositor
             .FirstOrDefaultAsync(w => w.WorkoutId == id && w.UserId == userId, cancellationToken);
     }
 
-    public async Task<IEnumerable<Workout>> GetByUserIdAsync(Guid userId, CancellationToken cancellationToken)
+    public async Task<(IReadOnlyList<Workout> Items, int TotalCount)> GetPagedByUserIdAsync(Guid userId, int page, int pageSize, CancellationToken cancellationToken)
     {
-        return await reader.Read<Workout>()
-            .Where(w => w.UserId == userId)
+        var query = reader.Read<Workout>()
+            .Where(w => w.UserId == userId);
+
+        var totalCount = await query.CountAsync(cancellationToken);
+
+        var items = await query
             .OrderByDescending(w => w.Planned)
+            .ThenByDescending(w => w.WorkoutId)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
             .ToListAsync(cancellationToken);
+
+        return (items, totalCount);
     }
 }
