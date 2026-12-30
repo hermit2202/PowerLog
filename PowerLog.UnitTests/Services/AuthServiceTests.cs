@@ -3,6 +3,8 @@ using System.Security.Claims;
 using System.Text;
 using Microsoft.Extensions.Configuration;
 using Microsoft.IdentityModel.Tokens;
+using NSubstitute;
+using PowerLog.Core.Contracts.Common;
 using PowerLog.Core.Models;
 using PowerLog.Core.Services;
 using Xunit;
@@ -11,13 +13,21 @@ namespace PowerLog.UnitTests.Services;
 
 public class AuthServiceTests
 {
+    private static readonly DateTime now = new(2026, 1, 1, 10, 0, 0, DateTimeKind.Utc);
+    private readonly IDateTimeProvider dateTimeProvider = Substitute.For<IDateTimeProvider>();
+
+    public AuthServiceTests()
+    {
+        dateTimeProvider.UtcNow.Returns(now);
+    }
+
     private AuthService CreateSut(Dictionary<string, string?> settings)
     {
         var config = new ConfigurationBuilder()
             .AddInMemoryCollection(settings)
             .Build();
 
-        return new AuthService(config);
+        return new AuthService(config, dateTimeProvider);
     }
 
     [Fact]
@@ -95,14 +105,11 @@ public class AuthServiceTests
         var sut = CreateSut(settings);
 
         // Act
-        var before = DateTime.UtcNow;
         var token = sut.GenerateToken(user);
         var jwt = new JwtSecurityTokenHandler().ReadJwtToken(token);
-        var after = DateTime.UtcNow;
 
         // Assert
-        Assert.InRange(jwt.ValidTo, before.AddMinutes(60).AddSeconds(-2),
-            after.AddMinutes(60).AddSeconds(2));
+        Assert.Equal(now.AddMinutes(60), jwt.ValidTo);
     }
 
     [Fact]
@@ -120,14 +127,11 @@ public class AuthServiceTests
         var sut = CreateSut(settings);
 
         // Act
-        var before = DateTime.UtcNow;
         var token = sut.GenerateToken(user);
         var jwt = new JwtSecurityTokenHandler().ReadJwtToken(token);
-        var after = DateTime.UtcNow;
 
         // Assert
-        Assert.InRange(jwt.ValidTo, before.AddMinutes(15).AddSeconds(-2),
-            after.AddMinutes(15).AddSeconds(2));
+        Assert.Equal(now.AddMinutes(15), jwt.ValidTo);
     }
 
     [Fact]
