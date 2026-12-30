@@ -26,7 +26,7 @@ public class AuthTests : IClassFixture<PowerLogApiFactory>
         Assert.Equal(HttpStatusCode.Created, registerResponse.StatusCode);
 
         // Act: вход
-        var loginDto = new  LoginDto { Email = email, Password = password };
+        var loginDto = new LoginDto { Email = email, Password = password };
         var loginResponse = await client.PostAsJsonAsync("/api/Users/login", loginDto);
 
         // Assert
@@ -47,7 +47,7 @@ public class AuthTests : IClassFixture<PowerLogApiFactory>
         Assert.Equal(HttpStatusCode.Created, registerResponse.StatusCode);
 
         // Act
-        var loginDto = new  LoginDto { Email = email, Password = "wrongpassword" };
+        var loginDto = new LoginDto { Email = email, Password = "wrongpassword" };
         var loginResponse = await client.PostAsJsonAsync("/api/Users/login", loginDto);
 
         // Assert
@@ -59,7 +59,7 @@ public class AuthTests : IClassFixture<PowerLogApiFactory>
     {
         // Arrange
         var email = $"{Guid.NewGuid()}@example.com";
-        var registerDto = new RegisterDto { UserName = "Тестовый пользователь", Email =  email, Password = "password123" };
+        var registerDto = new RegisterDto { UserName = "Тестовый пользователь", Email = email, Password = "password123" };
         var firstResponse = await client.PostAsJsonAsync("/api/Users/register", registerDto);
         Assert.Equal(HttpStatusCode.Created, firstResponse.StatusCode);
 

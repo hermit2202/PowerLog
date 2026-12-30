@@ -32,7 +32,7 @@ namespace PowerLog.Core.Services
             return new PagedResultDto<WorkoutDto>
             {
                 Items = mapper.Map<List<WorkoutDto>>(items),
-                Page =  paginationParamsDto.Page,
+                Page = paginationParamsDto.Page,
                 PageSize = paginationParamsDto.PageSize,
                 TotalCount = totalCount
             };

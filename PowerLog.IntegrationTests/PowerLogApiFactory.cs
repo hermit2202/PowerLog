@@ -34,7 +34,7 @@ public class PowerLogApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         var registerResponse = await client.PostAsJsonAsync("/api/Users/register", registerDto);
         registerResponse.EnsureSuccessStatusCode();
 
-        var loginDto = new  LoginDto { Email = email, Password = password };
+        var loginDto = new LoginDto { Email = email, Password = password };
         var loginResponse = await client.PostAsJsonAsync("/api/Users/login", loginDto);
         loginResponse.EnsureSuccessStatusCode();
 
