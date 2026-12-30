@@ -4,16 +4,19 @@ using PowerLog.Core.Models;
 using Microsoft.IdentityModel.Tokens;
 using System.Security.Claims;
 using System.IdentityModel.Tokens.Jwt;
+using PowerLog.Core.Contracts.Common;
 
 namespace PowerLog.Core.Services
 {
     public class AuthService
     {
         private readonly IConfiguration configuration;
+        private readonly IDateTimeProvider dateTimeProvider;
 
-        public AuthService(IConfiguration configuration)
+        public AuthService(IConfiguration configuration, IDateTimeProvider dateTimeProvider)
         {
             this.configuration = configuration;
+            this.dateTimeProvider = dateTimeProvider;
         }
 
         public string GenerateToken(User user)
@@ -36,7 +39,7 @@ namespace PowerLog.Core.Services
                 issuer: configuration["JwtSettings:Issuer"],
                 audience: configuration["JwtSettings:Audience"],
                 claims: claims,
-                expires: DateTime.UtcNow.AddMinutes(int.Parse(configuration["JwtSettings:ExpirationInMinutes"] ?? "60")),
+                expires: dateTimeProvider.UtcNow.AddMinutes(int.Parse(configuration["JwtSettings:ExpirationInMinutes"] ?? "60")),
                 signingCredentials: creds
                 );
 

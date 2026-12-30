@@ -2,6 +2,7 @@ using AutoMapper;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
+using PowerLog.Core.Contracts.Common;
 using PowerLog.Core.Contracts.IData;
 using PowerLog.Core.DTOs.User;
 using PowerLog.Core.Exceptions;
@@ -33,7 +34,10 @@ public class UserServiceTests
                 ["JwtSettings:Audience"] = "PowerLogTestUsers"
             })
             .Build();
-        var authService = new AuthService(jwtConfig);
+
+        var dateTimeProvider = Substitute.For<IDateTimeProvider>();
+        dateTimeProvider.UtcNow.Returns(new DateTime(2026, 1, 1, 10, 0, 0, DateTimeKind.Utc));
+        var authService = new AuthService(jwtConfig, dateTimeProvider);
 
         sut = new UserService(repository, unitOfWork, mapper, authService);
     }
