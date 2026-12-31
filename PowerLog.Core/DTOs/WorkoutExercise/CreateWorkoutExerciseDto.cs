@@ -8,12 +8,6 @@ namespace PowerLog.Core.DTOs.WorkoutExercise
         [Required]
         public Guid ExerciseId { get; set; }
 
-        [Required]
-        public Guid WorkoutId { get; set; }
-
-        [Range(1, 100)]
-        public int Order { get; set; }
-
         public List<CreateSetDto> Sets { get; set; } = new List<CreateSetDto>();
     }
 }

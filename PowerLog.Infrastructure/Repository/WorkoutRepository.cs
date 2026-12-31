@@ -17,8 +17,8 @@ public class WorkoutRepository : BaseWriteRepository<Workout>, IWorkoutRepositor
     public async Task<Workout?> GetByIdWithDetailsAsync(Guid id, Guid userId, CancellationToken cancellationToken)
     {
         return await reader.Read<Workout>()
-            .Include(w => w.WorkoutExercises)
-            .ThenInclude(we => we.Sets)
+            .Include(w => w.WorkoutExercises.OrderBy(we => we.Order))
+            .ThenInclude(we => we.Sets!.OrderBy(s => s.SetNumber))
             .FirstOrDefaultAsync(w => w.WorkoutId == id && w.UserId == userId, cancellationToken);
     }
 
