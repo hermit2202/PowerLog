@@ -14,11 +14,13 @@ public class SetRepository : BaseWriteRepository<Set>, ISetRepository
         this.reader = reader;
     }
 
-    public async Task<IEnumerable<Set>> GetByWorkoutExerciseIdAsync(Guid workoutExerciseId, CancellationToken cancellationToken)
+    public async Task<Set?> GetByIdAsync(Guid id, Guid workoutExerciseId, Guid workoutId, Guid userId, CancellationToken cancellationToken)
     {
         return await reader.Read<Set>()
-            .Where(s => s.WorkoutExerciseId == workoutExerciseId)
-            .OrderBy(s => s.SetNumber)
-            .ToListAsync(cancellationToken);
+            .FirstOrDefaultAsync(s => s.SetId == id
+                                      && s.WorkoutExerciseId == workoutExerciseId
+                                      && s.WorkoutExercise!.WorkoutId == workoutId
+                                      && s.WorkoutExercise.Workout!.UserId == userId,
+                cancellationToken);
     }
 }

@@ -4,5 +4,5 @@ namespace PowerLog.Core.Contracts.IData;
 
 public interface ISetRepository : IBaseWriteRepository<Set>
 {
-    Task<IEnumerable<Set>> GetByWorkoutExerciseIdAsync(Guid workoutExerciseId, CancellationToken cancellationToken);
+    Task<Set?> GetByIdAsync(Guid id, Guid workoutExerciseId, Guid workoutId, Guid userId, CancellationToken cancellationToken);
 }
