@@ -5,9 +5,6 @@ namespace PowerLog.Core.DTOs.Set
     public class UpdateSetDto
     {
         [Required]
-        public Guid SetId { get; set; }
-
-        [Required]
         [Range(0.00, 2000.00)]
         public decimal Weight { get; set; }
 
